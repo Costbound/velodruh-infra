@@ -52,6 +52,7 @@ const apiStack = new ApiStack(app, "ApiStack", {
   ecsCluster: coreStack.ecsCluster,
   availabilityZone: config.core.availabilityZone,
   database: databaseStack.database.instance,
+  appSecret: databaseStack.appSecret,
   databaseName: config.database.dbName,
   ecrRepositoryArn: config.api.ecrRepositoryArn,
   imageTag: config.api.imageTag,
