@@ -1,20 +1,94 @@
 #!/usr/bin/env node
-import * as cdk from 'aws-cdk-lib/core';
-import { VelodruhInfraStack } from '../lib/velodruh-infra-stack';
+import { App } from "aws-cdk-lib";
 
-const app = new cdk.App();
-new VelodruhInfraStack(app, 'VelodruhInfraStack', {
-  /* If you don't specify 'env', this stack will be environment-agnostic.
-   * Account/Region-dependent features and context lookups will not work,
-   * but a single synthesized template can be deployed anywhere. */
+import { getConfig } from "../config/config";
+import { CoreStack } from "../lib/core/stack";
+import { DatabaseStack } from "../lib/db/stack";
+import { ApiStack } from "../lib/api/stack";
+import { FrontendStack } from "../lib/frontend/stack";
 
-  /* Uncomment the next line to specialize this stack for the AWS Account
-   * and Region that are implied by the current CLI configuration. */
-  // env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION },
+const config = getConfig();
 
-  /* Uncomment the next line if you know exactly what Account and Region you
-   * want to deploy the stack to. */
-  // env: { account: '123456789012', region: 'us-east-1' },
+const app = new App();
 
-  /* For more information, see https://docs.aws.amazon.com/cdk/latest/guide/environments.html */
+const env = { account: config.account, region: config.region };
+
+const coreStack = new CoreStack(app, "CoreStack", {
+  env,
+  availabilityZone: config.core.availabilityZone,
+  secondaryAvailabilityZone: config.core.secondaryAvailabilityZone,
+  vpcCidr: config.core.vpcCidr,
+  domainName: config.edge.domainName,
+  tlsCertificateArn: config.edge.tlsCertificateArn,
+  apiPort: config.api.port,
 });
+
+// Without a custom domain, both services are only reachable via the ALB's
+// own DNS name (known only after CoreStack creates it — hence a CDK token
+// here rather than a value resolved from config alone).
+const scheme = config.edge.tlsCertificateArn ? "https" : "http";
+const host = config.edge.domainName ?? coreStack.alb.loadBalancerDnsName;
+const frontendUrl = `${scheme}://${host}`;
+const apiUrl = `${scheme}://${host}:${config.api.port}`;
+
+const databaseStack = new DatabaseStack(app, "DatabaseStack", {
+  env,
+  vpc: coreStack.vpc,
+  availabilityZone: config.core.availabilityZone,
+  databaseName: config.database.dbName,
+  instanceClass: config.database.instanceClass,
+  engineVersion: config.database.engineVersion,
+  allocatedStorageGb: config.database.allocatedStorageGb,
+  maxAllocatedStorageGb: config.database.maxAllocatedStorageGb,
+  backupRetentionDays: config.database.backupRetentionDays,
+  deletionProtection: config.database.deletionProtection,
+  removalPolicy: config.database.removalPolicy,
+});
+databaseStack.addStackDependency(coreStack);
+
+const apiStack = new ApiStack(app, "ApiStack", {
+  env,
+  vpc: coreStack.vpc,
+  ecsCluster: coreStack.ecsCluster,
+  availabilityZone: config.core.availabilityZone,
+  database: databaseStack.database.instance,
+  databaseName: config.database.dbName,
+  ecrRepositoryArn: config.api.ecrRepositoryArn,
+  imageTag: config.api.imageTag,
+  containerPort: config.api.port,
+  cpu: config.api.cpu,
+  memoryMiB: config.api.memoryMiB,
+  desiredCount: config.api.desiredCount,
+  corsOrigins: config.api.corsOrigins ?? [frontendUrl],
+  catalogSource: config.api.catalogSource,
+  albListener: coreStack.apiListener,
+  albSecurityGroup: coreStack.albSecurityGroup,
+  url: apiUrl,
+});
+apiStack.addStackDependency(coreStack);
+apiStack.addStackDependency(databaseStack);
+
+const frontendStack = new FrontendStack(app, "FrontendStack", {
+  env,
+  vpc: coreStack.vpc,
+  ecsCluster: coreStack.ecsCluster,
+  availabilityZone: config.core.availabilityZone,
+  ecrRepositoryArn: config.frontend.ecrRepositoryArn,
+  imageTag: config.frontend.imageTag,
+  containerPort: config.frontend.containerPort,
+  cpu: config.frontend.cpu,
+  memoryMiB: config.frontend.memoryMiB,
+  desiredCount: config.frontend.desiredCount,
+  apiBaseUrl: apiUrl,
+  url: frontendUrl,
+  alb: coreStack.alb,
+  albListener: coreStack.frontendListener,
+  albSecurityGroup: coreStack.albSecurityGroup,
+  dns: coreStack.hostedZone &&
+    config.edge.frontendDomainNames && {
+      hostedZone: coreStack.hostedZone,
+      domainNames: config.edge.frontendDomainNames,
+    },
+});
+frontendStack.addStackDependency(coreStack);
+frontendStack.addStackDependency(apiStack);
