@@ -64,13 +64,18 @@ export class ApiTaskDefinition extends FargateTaskDefinition {
       // it from the discrete DB_* values at container start so the
       // connection string (and the credentials inside it) never appear in
       // plaintext in the task definition itself — only the ECS agent, at
-      // runtime, resolves the `secrets` entries below. `sslmode=require`
-      // is necessary because RDS Postgres only accepts encrypted
-      // connections (pg_hba.conf has no plaintext "host" entries, only
-      // "hostssl" ones).
+      // runtime, resolves the `secrets` entries below. `sslmode=require` is
+      // necessary because RDS Postgres only accepts encrypted connections
+      // (pg_hba.conf has no plaintext "host" entries, only "hostssl" ones).
+      // `uselibpqcompat=true` is required alongside it: current pg/
+      // pg-connection-string versions otherwise silently upgrade `require`
+      // to full certificate-chain + hostname verification, which fails
+      // against RDS's own CA (not in Node's default trust store) with
+      // SELF_SIGNED_CERT_IN_CHAIN. With this flag, `require` reverts to
+      // its standard libpq meaning: encrypt, don't verify the certificate.
       entryPoint: ["sh", "-c"],
       command: [
-        'export DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?sslmode=require" && exec node dist/server.js',
+        'export DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?sslmode=require&uselibpqcompat=true" && exec node dist/server.js',
       ],
       healthCheck: {
         command: [

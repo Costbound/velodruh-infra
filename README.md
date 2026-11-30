@@ -23,8 +23,10 @@ cost-optimized deployment of the full app (frontend + API + database):
   assembled inside the container from secrets injected by ECS at runtime
   (the dedicated `velodruh_app` role above, not the RDS master user), so it's
   never written in plaintext to the task definition. The connection string
-  includes `sslmode=require`, since RDS Postgres only accepts encrypted
-  connections.
+  includes `sslmode=require&uselibpqcompat=true`, since RDS Postgres only
+  accepts encrypted connections but the pg driver's default `require`
+  behavior (full certificate-chain verification) fails against RDS's own
+  CA, which isn't in Node's default trust store.
 - **FrontendStack** — an ECS Fargate (Spot) service running the
   velodruh-frontend SSR server, routed via `Host: <DOMAIN_NAME>` (and
   `www.<DOMAIN_NAME>` by default) on the shared ALB's standard HTTPS (443)
