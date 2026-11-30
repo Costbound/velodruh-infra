@@ -6,3 +6,9 @@ node_modules
 # CDK asset staging directory
 .cdk.staging
 cdk.out
+cdk.context.json
+
+# dotenv environment variable files
+.env
+.env.*.local
+.env.local
