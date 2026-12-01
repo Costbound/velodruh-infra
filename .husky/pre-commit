@@ -1,0 +1,7 @@
+set -e
+
+echo "pre-commit: type-checking..."
+npx tsc --noEmit
+
+echo "pre-commit: linting (eslint + knip)..."
+npm run lint
