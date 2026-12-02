@@ -26,7 +26,11 @@ cost-optimized deployment of the full app (frontend + API + database):
   includes `sslmode=require&uselibpqcompat=true`, since RDS Postgres only
   accepts encrypted connections but the pg driver's default `require`
   behavior (full certificate-chain verification) fails against RDS's own
-  CA, which isn't in Node's default trust store.
+  CA, which isn't in Node's default trust store. On container startup,
+  `dist/prisma/migrate.js` automatically applies pending Prisma 8 migrations
+  (initializing an empty DB) and seeds the catalog once if the `Bike` table
+  is empty before handing off to `dist/server.js`, so no manual bastion
+  initialization is required.
 - **FrontendStack** — an ECS Fargate (Spot) service running the
   velodruh-frontend SSR server, routed via `Host: <DOMAIN_NAME>` (and
   `www.<DOMAIN_NAME>` by default) on the shared ALB's standard HTTPS (443)

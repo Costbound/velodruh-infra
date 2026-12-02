@@ -60,22 +60,24 @@ export class ApiTaskDefinition extends FargateTaskDefinition {
           appProtocol: AppProtocol.http,
         },
       ],
-      // The image's own CMD builds `DATABASE_URL`; this override assembles
-      // it from the discrete DB_* values at container start so the
-      // connection string (and the credentials inside it) never appear in
-      // plaintext in the task definition itself — only the ECS agent, at
-      // runtime, resolves the `secrets` entries below. `sslmode=require` is
-      // necessary because RDS Postgres only accepts encrypted connections
-      // (pg_hba.conf has no plaintext "host" entries, only "hostssl" ones).
-      // `uselibpqcompat=true` is required alongside it: current pg/
-      // pg-connection-string versions otherwise silently upgrade `require`
-      // to full certificate-chain + hostname verification, which fails
-      // against RDS's own CA (not in Node's default trust store) with
-      // SELF_SIGNED_CERT_IN_CHAIN. With this flag, `require` reverts to
-      // its standard libpq meaning: encrypt, don't verify the certificate.
+      // This override assembles `DATABASE_URL` from the discrete DB_* values
+      // at container start so the connection string (and the credentials
+      // inside it) never appear in plaintext in the task definition itself —
+      // only the ECS agent, at runtime, resolves the `secrets` entries below.
+      // Before starting the HTTP server, `dist/prisma/migrate.js` applies any
+      // pending Prisma 8 migrations (initializing an empty DB automatically)
+      // and seeds the catalog once if the `Bike` table is empty.
+      // `sslmode=require` is necessary because RDS Postgres only accepts
+      // encrypted connections (pg_hba.conf has no plaintext "host" entries,
+      // only "hostssl" ones). `uselibpqcompat=true` is required alongside it:
+      // current pg/pg-connection-string versions otherwise silently upgrade
+      // `require` to full certificate-chain + hostname verification, which
+      // fails against RDS's own CA (not in Node's default trust store) with
+      // SELF_SIGNED_CERT_IN_CHAIN. With this flag, `require` reverts to its
+      // standard libpq meaning: encrypt, don't verify the certificate.
       entryPoint: ["sh", "-c"],
       command: [
-        'export DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?sslmode=require&uselibpqcompat=true" && exec node dist/server.js',
+        'export DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?sslmode=require&uselibpqcompat=true" && node dist/prisma/migrate.js && exec node dist/server.js',
       ],
       healthCheck: {
         command: [
@@ -85,7 +87,10 @@ export class ApiTaskDefinition extends FargateTaskDefinition {
         interval: Duration.seconds(30),
         timeout: Duration.seconds(5),
         retries: 3,
-        startPeriod: Duration.seconds(30),
+        // Generous grace period so first-time migration + empty-DB catalog
+        // seed can complete on db.t4g.micro without failing health checks;
+        // healthy responses still pass immediately once the server listens.
+        startPeriod: Duration.seconds(120),
       },
       environment: {
         NODE_ENV: "production",
