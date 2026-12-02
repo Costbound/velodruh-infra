@@ -1,4 +1,5 @@
 import { Construct } from "constructs";
+import { Duration } from "aws-cdk-lib";
 import type { IVpc } from "aws-cdk-lib/aws-ec2";
 import { SecurityGroup } from "aws-cdk-lib/aws-ec2";
 import { FargateService, type ICluster } from "aws-cdk-lib/aws-ecs";
@@ -53,6 +54,9 @@ export class ApiFargateService extends Construct {
         { capacityProvider: "FARGATE_SPOT", weight: 1 },
       ],
       circuitBreaker: { enable: true, rollback: true },
+      // Matches the container healthCheck startPeriod so the ALB does not
+      // prematurely terminate a task running first-time DB migrations/seeding.
+      healthCheckGracePeriod: Duration.seconds(120),
       // With a single desired task, requiring 100% healthy during
       // deployments would force a second task to start before the old one
       // stops; allowing a brief dip to 0 keeps this a single-task,
