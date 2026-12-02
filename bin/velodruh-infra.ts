@@ -43,6 +43,7 @@ const databaseStack = new DatabaseStack(app, "DatabaseStack", {
   backupRetentionDays: config.database.backupRetentionDays,
   deletionProtection: config.database.deletionProtection,
   removalPolicy: config.database.removalPolicy,
+  snapshotIdentifier: config.database.snapshotIdentifier,
 });
 databaseStack.addStackDependency(coreStack);
 

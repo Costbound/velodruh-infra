@@ -12,7 +12,9 @@ import {
   Credentials,
   DatabaseInstance,
   DatabaseInstanceEngine,
+  DatabaseInstanceFromSnapshot,
   PostgresEngineVersion,
+  SnapshotCredentials,
   StorageType,
 } from "aws-cdk-lib/aws-rds";
 
@@ -20,7 +22,7 @@ export interface PostgresDatabaseProps {
   vpc: IVpc;
   /** Availability zone the instance is placed in (single-AZ, cheapest setup). */
   availabilityZone: string;
-  /** Name of the default database created on the instance. */
+  /** Name of the default database created on the instance. Ignored when `snapshotIdentifier` is set — the snapshot already has its own database(s). */
   databaseName: string;
   /** RDS instance class, e.g. "db.t4g.micro". */
   instanceClass: string;
@@ -36,10 +38,18 @@ export interface PostgresDatabaseProps {
   deletionProtection: boolean;
   /** Removal policy applied to the instance when the stack is destroyed. */
   removalPolicy: RemovalPolicy;
+  /**
+   * Name or ARN of an existing RDS snapshot to restore the instance from,
+   * instead of creating a new, empty database. Lets the database stack be
+   * destroyed and redeployed (e.g. after a RemovalPolicy.SNAPSHOT removal)
+   * without losing data: take/keep a snapshot, then redeploy with this set
+   * to its identifier to restore from it.
+   */
+  snapshotIdentifier?: string;
 }
 
 export class PostgresDatabase extends Construct {
-  readonly instance: DatabaseInstance;
+  readonly instance: DatabaseInstance | DatabaseInstanceFromSnapshot;
   readonly securityGroup: SecurityGroup;
 
   constructor(scope: Construct, id: string, props: PostgresDatabaseProps) {
@@ -50,7 +60,7 @@ export class PostgresDatabase extends Construct {
       description: "Security group for the Postgres RDS instance",
     });
 
-    this.instance = new DatabaseInstance(this, "Instance", {
+    const sharedProps = {
       vpc: props.vpc,
       // Isolated subnets: no route to the internet, reachable only from
       // within the VPC. RDS requires the DB subnet group to span at least
@@ -67,8 +77,6 @@ export class PostgresDatabase extends Construct {
         version: parsePostgresEngineVersion(props.engineVersion),
       }),
       instanceType: new InstanceType(props.instanceClass.replace(/^db\./, "")),
-      credentials: Credentials.fromGeneratedSecret("postgres"),
-      databaseName: props.databaseName,
       allocatedStorage: props.allocatedStorageGb,
       maxAllocatedStorage: props.maxAllocatedStorageGb,
       storageType: StorageType.GP3,
@@ -83,7 +91,23 @@ export class PostgresDatabase extends Construct {
       backupRetention: Duration.days(props.backupRetentionDays),
       deletionProtection: props.deletionProtection,
       removalPolicy: props.removalPolicy,
-    });
+    };
+
+    this.instance = props.snapshotIdentifier
+      ? new DatabaseInstanceFromSnapshot(this, "Instance", {
+          ...sharedProps,
+          snapshotIdentifier: props.snapshotIdentifier,
+          // The snapshot already has a master username; CDK can't change
+          // it, but can still rotate its password into a fresh Secrets
+          // Manager secret, matching the fresh-database path below (so
+          // AppDatabaseUser can rely on `this.instance.secret` either way).
+          credentials: SnapshotCredentials.fromGeneratedSecret("postgres"),
+        })
+      : new DatabaseInstance(this, "Instance", {
+          ...sharedProps,
+          credentials: Credentials.fromGeneratedSecret("postgres"),
+          databaseName: props.databaseName,
+        });
 
     // Scoped to the VPC's own CIDR (not reachable from the internet; the
     // isolated subnet has no route out) rather than referencing the API

@@ -11,14 +11,14 @@ import {
   Secret as EcsSecret,
 } from "aws-cdk-lib/aws-ecs";
 import { Repository } from "aws-cdk-lib/aws-ecr";
-import type { DatabaseInstance } from "aws-cdk-lib/aws-rds";
+import type { IDatabaseInstance } from "aws-cdk-lib/aws-rds";
 import type { ISecret } from "aws-cdk-lib/aws-secretsmanager";
 
 /** Name of the API container, referenced by the ALB target group. */
 export const API_CONTAINER_NAME = "ApiContainer";
 
 export interface ApiTaskDefinitionProps {
-  database: DatabaseInstance;
+  database: IDatabaseInstance;
   /** Dedicated (non-master) Postgres role's credentials the API connects with. */
   appSecret: ISecret;
   databaseName: string;

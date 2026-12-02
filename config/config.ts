@@ -49,6 +49,8 @@ interface DatabaseConfig {
   deletionProtection: boolean;
   /** Removal policy applied to the RDS instance when the stack is destroyed. */
   removalPolicy: RemovalPolicy;
+  /** Existing RDS snapshot (name or ARN) to restore the instance from, instead of creating a new, empty database. */
+  snapshotIdentifier?: string;
 }
 
 interface EdgeConfig {
@@ -145,6 +147,7 @@ export function getConfig(): Config {
       backupRetentionDays: FIXED_DATABASE_BACKUP_RETENTION_DAYS,
       deletionProtection: env.DB_DELETION_PROTECTION,
       removalPolicy,
+      snapshotIdentifier: env.DB_SNAPSHOT_IDENTIFIER,
     },
 
     edge: {

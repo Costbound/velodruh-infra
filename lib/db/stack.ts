@@ -21,6 +21,8 @@ export interface DatabaseStackProps extends StackProps {
   backupRetentionDays: number;
   deletionProtection: boolean;
   removalPolicy: RemovalPolicy;
+  /** Existing RDS snapshot (name or ARN) to restore the instance from, instead of creating a new, empty database. */
+  snapshotIdentifier?: string;
 }
 
 export class DatabaseStack extends Stack {
@@ -42,6 +44,7 @@ export class DatabaseStack extends Stack {
       backupRetentionDays: props.backupRetentionDays,
       deletionProtection: props.deletionProtection,
       removalPolicy: props.removalPolicy,
+      snapshotIdentifier: props.snapshotIdentifier,
     });
 
     const masterSecret = this.database.instance.secret;

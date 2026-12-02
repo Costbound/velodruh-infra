@@ -16,7 +16,11 @@ cost-optimized deployment of the full app (frontend + API + database):
   provisions a dedicated, non-superuser Postgres role (`velodruh_app`,
   credentials in a separate Secrets Manager secret) that the API actually
   connects with at runtime — the RDS master user is used only to create
-  this role and is never passed to the application.
+  this role and is never passed to the application. By default the
+  instance is created empty; setting `DB_SNAPSHOT_IDENTIFIER` instead
+  restores it from an existing RDS snapshot, so `DatabaseStack` can be
+  destroyed and redeployed (e.g. after a `DB_REMOVAL_POLICY=snapshot`
+  removal) without losing data.
 - **ApiStack** — an ECS Fargate (Spot) service running the velodruh-backend
   API, reached at `<scheme>://<host>:<API_PORT>` — its own dedicated
   listener on the shared ALB, no subdomain needed. `DATABASE_URL` is

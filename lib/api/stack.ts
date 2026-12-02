@@ -3,7 +3,7 @@ import { CfnOutput, Stack, type StackProps } from "aws-cdk-lib";
 import type { ISecurityGroup, IVpc } from "aws-cdk-lib/aws-ec2";
 import type { ICluster } from "aws-cdk-lib/aws-ecs";
 import type { ApplicationListener } from "aws-cdk-lib/aws-elasticloadbalancingv2";
-import type { DatabaseInstance } from "aws-cdk-lib/aws-rds";
+import type { IDatabaseInstance } from "aws-cdk-lib/aws-rds";
 import type { ISecret } from "aws-cdk-lib/aws-secretsmanager";
 
 import { ApiFargateService } from "./fargate-service";
@@ -15,7 +15,7 @@ export interface ApiStackProps extends StackProps {
   ecsCluster: ICluster;
   /** Availability zone the ECS task runs in (single-AZ, cheapest setup). */
   availabilityZone: string;
-  database: DatabaseInstance;
+  database: IDatabaseInstance;
   /** Dedicated (non-master) Postgres role's credentials the API connects with. */
   appSecret: ISecret;
   databaseName: string;

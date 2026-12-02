@@ -5,12 +5,12 @@ import { SubnetType, type IVpc } from "aws-cdk-lib/aws-ec2";
 import { Runtime } from "aws-cdk-lib/aws-lambda";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import { Provider } from "aws-cdk-lib/custom-resources";
-import type { DatabaseInstance } from "aws-cdk-lib/aws-rds";
+import type { IDatabaseInstance } from "aws-cdk-lib/aws-rds";
 import type { ISecret } from "aws-cdk-lib/aws-secretsmanager";
 
 export interface AppDatabaseUserProps {
   vpc: IVpc;
-  database: DatabaseInstance;
+  database: IDatabaseInstance;
   /** RDS master-user secret, used only to provision/update the app role below. */
   masterSecret: ISecret;
   /** Secret holding the dedicated app role's username/password. */

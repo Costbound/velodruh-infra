@@ -56,6 +56,11 @@ export const envSchema = z
     DB_MAX_ALLOCATED_STORAGE_GB: z.coerce.number().int().positive().optional(),
     DB_DELETION_PROTECTION: booleanEnv(false),
     DB_REMOVAL_POLICY: z.enum(["destroy", "snapshot", "retain"]).optional(),
+    // When set, the instance is restored from this existing RDS snapshot
+    // (name or ARN) instead of creating a new, empty database — lets the
+    // database stack be destroyed/redeployed without losing data, paired
+    // with DB_REMOVAL_POLICY=snapshot (or a manual snapshot) on the way out.
+    DB_SNAPSHOT_IDENTIFIER: z.string().min(1).optional(),
 
     // Shared ingress: one ALB for both the frontend (standard HTTPS port,
     // 443) and the API (its own dedicated port below) — they're told apart
