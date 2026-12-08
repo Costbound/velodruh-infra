@@ -21,7 +21,9 @@ export interface CoreStackProps extends StackProps {
   vpcCidr: string;
   /** Root/apex domain owning the Route 53 hosted zone. Optional — falls back to the ALB's own DNS name when unset. */
   domainName?: string;
-  /** ACM certificate ARN for the shared ALB's HTTPS listener. Optional — falls back to plain HTTP when unset. */
+  /** Every hostname the auto-issued certificate should cover, e.g. `["velodruh.com", "www.velodruh.com"]`. Only consulted when `domainName` is set. */
+  certificateDomainNames?: string[];
+  /** Bring-your-own ACM certificate ARN. Optional and normally unnecessary — see `SharedAlb` for why. */
   tlsCertificateArn?: string;
   /** Port the API's dedicated listener answers on (the API has no subdomain — it's reached at `<scheme>://<host>:<apiPort>`). */
   apiPort: number;
@@ -59,6 +61,7 @@ export class CoreStack extends Stack {
         props.secondaryAvailabilityZone,
       ],
       domainName: props.domainName,
+      certificateDomainNames: props.certificateDomainNames,
       tlsCertificateArn: props.tlsCertificateArn,
       apiPort: props.apiPort,
     });

@@ -65,11 +65,13 @@ export const envSchema = z
     // Shared ingress: one ALB for both the frontend (standard HTTPS port,
     // 443) and the API (its own dedicated port below) — they're told apart
     // by port, not by hostname, so the API has no subdomain of its own.
-    // DOMAIN_NAME and TLS_CERTIFICATE_ARN are both optional: without them,
-    // the ALB falls back to plain HTTP on its own default DNS name (no
-    // Route 53 records, no cert) — fine for trying things out, but a real
-    // domain + certificate (covering DOMAIN_NAME and its `www` alias) is
-    // recommended for production, since HTTPS needs one.
+    // DOMAIN_NAME is optional: without it, the ALB falls back to plain HTTP
+    // on its own default DNS name (no Route 53 records, no cert) — fine for
+    // trying things out. Setting it is enough for production: a certificate
+    // covering DOMAIN_NAME and its `www` alias is requested from ACM and
+    // DNS-validated automatically against the looked-up hosted zone (see
+    // SharedAlb) — TLS_CERTIFICATE_ARN only matters if you want to bring
+    // your own certificate instead.
     DOMAIN_NAME: z.hostname().optional(),
     TLS_CERTIFICATE_ARN: z.string().min(1).optional(),
     FRONTEND_INCLUDE_WWW: booleanEnv(true),

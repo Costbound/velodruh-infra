@@ -56,7 +56,7 @@ interface DatabaseConfig {
 interface EdgeConfig {
   /** Root/apex domain, e.g. "velodruh.ua". Also the Route 53 hosted zone's name. Falls back to the ALB's own DNS name when unset. */
   domainName?: string;
-  /** ACM certificate ARN for the shared ALB's HTTPS listeners (must cover `domainName` and its `www` alias). Falls back to plain HTTP when unset. */
+  /** Bring-your-own ACM certificate ARN. Optional and normally unnecessary — whenever `domainName` is set, a certificate is requested and DNS-validated automatically instead. Falls back to plain HTTP when neither is set. */
   tlsCertificateArn?: string;
   /** Full hostname(s) the frontend is routed to, e.g. ["velodruh.ua", "www.velodruh.ua"]. Undefined when `domainName` is unset (no Route 53 records needed — the ALB's own DNS name just works). */
   frontendDomainNames?: string[];

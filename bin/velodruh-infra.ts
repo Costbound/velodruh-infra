@@ -19,14 +19,18 @@ const coreStack = new CoreStack(app, "CoreStack", {
   secondaryAvailabilityZone: config.core.secondaryAvailabilityZone,
   vpcCidr: config.core.vpcCidr,
   domainName: config.edge.domainName,
+  certificateDomainNames: config.edge.frontendDomainNames,
   tlsCertificateArn: config.edge.tlsCertificateArn,
   apiPort: config.api.port,
 });
 
 // Without a custom domain, both services are only reachable via the ALB's
 // own DNS name (known only after CoreStack creates it — hence a CDK token
-// here rather than a value resolved from config alone).
-const scheme = config.edge.tlsCertificateArn ? "https" : "http";
+// here rather than a value resolved from config alone). A domain always
+// implies HTTPS: SharedAlb auto-issues and DNS-validates a certificate for
+// it whenever no bring-your-own ARN is supplied — see SharedAlb.
+const scheme =
+  config.edge.domainName || config.edge.tlsCertificateArn ? "https" : "http";
 const host = config.edge.domainName ?? coreStack.alb.loadBalancerDnsName;
 const frontendUrl = `${scheme}://${host}`;
 const apiUrl = `${scheme}://${host}:${config.api.port}`;
